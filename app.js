@@ -1110,6 +1110,7 @@
 
   // ---------------------------------------------------------------- Start
   if (!loadGame()) startNewGame(1, false);
+  Mythos.nachVerlust(() => { renderSide(); draw(); });
   new ResizeObserver(layoutBoard).observe(wrap);
   layoutBoard();
   maybeComputerMove();

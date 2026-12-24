@@ -62,6 +62,16 @@ const Mythos = (() => {
     ctx.drawImage(c, x, y, w, h);
   }
 
+  // Das Handy darf den Grafikspeicher jederzeit leeren, etwa nach einem App-Wechsel. Dann sind alle Leinwände leer, auch die fertigen Bilder
+  // hier; ohne Neuzeichnen bliebe das Brett leer und die Figuren fehlten. alles() zeichnet, was im Spiel zu sehen ist.
+  let verlustT = 0;
+  function nachVerlust(alles) {
+    document.addEventListener('contextrestored', () => {
+      clearTimeout(verlustT);
+      verlustT = setTimeout(() => { speicher.clear(); punkte = 0; korn[0] = korn[1] = null; alles(); }, 60);
+    }, true);
+  }
+
   // ---------------------------------------------------------------- Steinstruktur (durchscheinend, liegt über jeder Farbe)
   const K = 512, korn = [null, null];
   function kachel(zart) {
@@ -393,6 +403,6 @@ const Mythos = (() => {
   const eigen = typeof document !== 'undefined' && document.currentScript;
   if (eigen && eigen.dataset.spiel) { let e = null; try { e = JSON.parse(localStorage.getItem(eigen.dataset.spiel + '.einstellungen')); } catch (x) { /* privates Fenster */ } anwenden(e && e.theme === 1); }
 
-  return Object.assign({ NAMEN, get an() { return an; }, get speicher() { return { bilder: speicher.size, punkte }; }, anwenden, A, misch, bild, koernung, feldplatte, felder, auge, spirale, rune, fangarm,
+  return Object.assign({ NAMEN, get an() { return an; }, get speicher() { return { bilder: speicher.size, punkte }; }, anwenden, nachVerlust, A, misch, bild, koernung, feldplatte, felder, auge, spirale, rune, fangarm,
                          tisch, brett, scheibe, figur, kartengrund, kartenruecken, kartenbild, asskranz, jeton, kartenfarbe, auswahl }, F);
 })();

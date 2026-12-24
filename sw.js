@@ -1,6 +1,6 @@
 // Schach – Offline-Betrieb. Mit Netz werden die Dateien immer frisch geholt (neue Versionen sind sofort da),
 // ohne Netz (oder nach 3 s ohne Antwort) kommen sie aus dem Zwischenspeicher. Nach Änderungen VERSION erhöhen.
-const VERSION = 'schachalt-5';
+const VERSION = 'schachalt-6';
 const FILES = ['./', 'index.html', 'app.js', 'mythos.js', 'engine.js', 'worker.js', 'manifest.webmanifest',
                'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
