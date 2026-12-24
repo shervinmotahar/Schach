@@ -19,7 +19,7 @@
     '#F2D5D5', '#E0A8A8', '#C97878', '#A85454', '#8B3A3A', '#E8DDF0', '#C9B5DD', '#A68BC4', '#8565A8', '#5E4580'
   ];
   const DEFAULTS = {
-    level: 2, light: '#F0D9B5', dark: '#B58863', white: '#FAFAF8', black: '#1C1C1C', style: 0,
+    theme: 0, level: 2, light: '#F0D9B5', dark: '#B58863', white: '#FAFAF8', black: '#1C1C1C', style: 0,
     showMoves: true, showLast: true, showCoords: true, newSide: 1, newTwo: false
   };
   const GLYPH_FONT = '"Noto Sans Symbols 2", "Segoe UI Symbol", "DejaVu Sans", sans-serif';
@@ -36,6 +36,7 @@
   let cfg = Object.assign({}, DEFAULTS, load('schach.einstellungen', {}));
   if (!(cfg.style >= 0 && cfg.style < STYLE_NAMES.length)) cfg.style = 0;
   if (!(cfg.level >= 1 && cfg.level <= 3)) cfg.level = 2;
+  if (cfg.theme !== 1) cfg.theme = 0;
   let stats = load('schach.statistik', []);
   if (!Array.isArray(stats)) stats = [];
 
@@ -180,6 +181,7 @@
   }
 
   function drawPiece(ctx, pc, x, y, w, h, c) {
+    if (c.theme === 1) { Mythos.figur(ctx, pc, pc > 0, x, y, w, h); return; }
     const fill = pc > 0 ? c.white : c.black;
     if (c.style === 1) drawShape(ctx, pc, x, y, w, h, fill);
     else if (c.style === 2) drawLetter(ctx, pc, x, y, w, h, fill);
@@ -193,11 +195,12 @@
     const at = sq => { let r = sq >> 3, col = sq & 7; if (st.flipped) { r = 7 - r; col = 7 - col; } return [col * S, r * S]; };
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
+    const myth = c.theme === 1, hell = myth ? Mythos.feldHell : c.light, dunkel = myth ? Mythos.feldDunkel : c.dark;
+    if (myth) Mythos.felder(ctx, 0, 0, S, hell, dunkel, i => ((i >> 3) + (i & 7)) & 1);
     const lastFrom = st.last >= 0 ? mFrom(st.last) : -1, lastTo = st.last >= 0 ? mTo(st.last) : -1;
     for (let sq = 0; sq < 64; sq++) {
       const [x, y] = at(sq);
-      ctx.fillStyle = (((sq >> 3) + (sq & 7)) & 1) === 0 ? c.light : c.dark;
-      ctx.fillRect(x, y, S, S);
+      if (!myth) { ctx.fillStyle = (((sq >> 3) + (sq & 7)) & 1) === 0 ? hell : dunkel; ctx.fillRect(x, y, S, S); }
       if (c.showLast && (sq === lastFrom || sq === lastTo)) { ctx.fillStyle = 'rgba(235,220,70,0.41)'; ctx.fillRect(x, y, S, S); }
       if (sq === st.selected) { ctx.fillStyle = 'rgba(100,170,60,0.49)'; ctx.fillRect(x, y, S, S); }
     }
@@ -214,19 +217,18 @@
       for (let i = 0; i < 8; i++) {
         let r = st.flipped ? 7 - i : i, col = st.flipped ? 7 : 0;
         let [x, y] = at(r * 8 + col);
-        ctx.fillStyle = ((r + col) & 1) === 0 ? c.dark : c.light;
+        ctx.fillStyle = ((r + col) & 1) === 0 ? dunkel : hell;
         ctx.textAlign = 'left'; ctx.textBaseline = 'top';
         ctx.fillText(String(8 - r), x + S * 0.05, y + S * 0.04);
         r = st.flipped ? 0 : 7; col = st.flipped ? 7 - i : i;
         [x, y] = at(r * 8 + col);
-        ctx.fillStyle = ((r + col) & 1) === 0 ? c.dark : c.light;
+        ctx.fillStyle = ((r + col) & 1) === 0 ? dunkel : hell;
         ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
         ctx.fillText(String.fromCharCode(97 + col), x + S - S * 0.05, y + S - S * 0.03);
       }
     }
     if (c.showMoves && st.selected >= 0) {
-      ctx.fillStyle = 'rgba(0,0,0,0.27)';
-      ctx.strokeStyle = 'rgba(0,0,0,0.27)';
+      ctx.fillStyle = ctx.strokeStyle = myth ? Mythos.A(150, Mythos.schein) : 'rgba(0,0,0,0.27)';
       ctx.lineWidth = S * 0.08;
       for (const m of st.legal) {
         if (mFrom(m) !== st.selected || (mPromo(m) !== 0 && mPromo(m) !== Q)) continue;
@@ -418,7 +420,7 @@
     el.innerHTML = '';
     const dot = document.createElement('div');
     dot.className = 'dot';
-    dot.style.background = side === 1 ? cfg.white : cfg.black;
+    dot.style.background = cfg.theme === 1 ? (side === 1 ? Mythos.hell : Mythos.dunkel) : side === 1 ? cfg.white : cfg.black;
     const names = document.createElement('div');
     names.className = 'names';
     names.innerHTML = '<div class="title"></div><div class="sub"></div>';
@@ -805,6 +807,7 @@
       onPick(i);
     }));
     row.append(...btns);
+    row.pick = i => btns.forEach((b, j) => b.classList.toggle('on', j === i));
     row.setEnabled = on => btns.forEach(b => { b.disabled = !on; });
     return row;
   }
@@ -865,9 +868,10 @@
     let colorBtns = {}, toggles = [], levelRow;
 
     const refresh = () => {
+      thema[0].sync();
       paintBoard(preview, { pos: pv, legal: pvLegal, selected: 45, last: mv(6, 21, 0), hint: -1, flipped: false, cfg: work, drag: null });
-      styleTiles.forEach((t, i) => { t.classList.toggle('on', work.style === i); paintStyleTile(t.firstChild, i); });
-      schemeTiles.forEach((t, i) => t.classList.toggle('on', SCHEMES[i].light === work.light.toUpperCase() && SCHEMES[i].dark === work.dark.toUpperCase()));
+      styleTiles.forEach((t, i) => { t.classList.toggle('on', work.theme !== 1 && work.style === i); paintStyleTile(t.firstChild, i); });
+      schemeTiles.forEach((t, i) => t.classList.toggle('on', work.theme !== 1 && SCHEMES[i].light === work.light.toUpperCase() && SCHEMES[i].dark === work.dark.toUpperCase()));
       for (const k in colorBtns) { colorBtns[k].sw.style.background = work[k]; colorBtns[k].txt.textContent = work[k].toUpperCase(); }
       toggles.forEach(t => t.btn.classList.toggle('on', !!work[t.key]));
     };
@@ -877,13 +881,14 @@
       ctx.clearRect(0, 0, s, s);
       ctx.fillStyle = work.light; ctx.fillRect(0, 0, half, s);
       ctx.fillStyle = work.dark; ctx.fillRect(half, 0, s - half, s);
-      const c2 = Object.assign({}, work, { style });
+      const c2 = Object.assign({}, work, { style, theme: 0 });
       drawPiece(ctx, K, 0, s * 0.3, half, s * 0.7, c2);
       drawPiece(ctx, -N, half, s * 0.3, s - half, s * 0.7, c2);
     };
 
     levelRow = choiceRow(['Leicht', 'Mittel', 'Schwer'], work.level - 1, i => { work.level = i + 1; });
-    left.append(el('h3', null, 'Stärke des Computers'), levelRow);
+    const thema = Mythos.auswahl(work, choiceRow, refresh);
+    left.append(...thema, el('h3', null, 'Stärke des Computers'), levelRow);
 
     left.append(el('h3', null, 'Figurenstil'));
     const st = el('div', 'tiles');
@@ -891,7 +896,7 @@
       const t = el('button', 'tile');
       t.type = 'button';
       t.append(hiDpiCanvas(72), name);
-      t.addEventListener('click', () => { work.style = i; refresh(); });
+      t.addEventListener('click', () => { work.style = i; work.theme = 0; refresh(); });
       styleTiles.push(t);
       st.append(t);
     });
@@ -906,7 +911,7 @@
       ctx.fillStyle = s.light; ctx.fillRect(0, 0, h, h); ctx.fillRect(h, h, h, h);
       ctx.fillStyle = s.dark; ctx.fillRect(h, 0, h, h); ctx.fillRect(0, h, h, h);
       t.append(c, s.name);
-      t.addEventListener('click', () => { work.light = s.light; work.dark = s.dark; refresh(); });
+      t.addEventListener('click', () => { work.light = s.light; work.dark = s.dark; work.theme = 0; refresh(); });
       schemeTiles.push(t);
       sc.append(t);
     });
@@ -922,7 +927,7 @@
       b.append(sw, txt, hintEl);
       b.addEventListener('click', async () => {
         const c = await pickColor(label, work[key]);
-        if (c) { work[key] = c; refresh(); }
+        if (c) { work[key] = c; work.theme = 0; refresh(); }
       });
       colorBtns[key] = { sw, txt };
       cell.append(el('label', null, label), b);
@@ -948,7 +953,7 @@
 
     const ok = await openSheet('Einstellungen', body, sheet => [
       button('Standard', 'link', () => {
-        Object.assign(work, { light: DEFAULTS.light, dark: DEFAULTS.dark, white: DEFAULTS.white, black: DEFAULTS.black,
+        Object.assign(work, { theme: 0, light: DEFAULTS.light, dark: DEFAULTS.dark, white: DEFAULTS.white, black: DEFAULTS.black,
                               style: 0, showMoves: true, showLast: true, showCoords: true });
         refresh();
       }),
@@ -959,6 +964,7 @@
     if (!ok) return;
     cfg = work;
     store('schach.einstellungen', cfg);
+    Mythos.anwenden(cfg.theme === 1);
     draw();
     renderSide();
   }
@@ -1023,7 +1029,7 @@
       body.append(el('h3', null, 'Nach Stärke und Farbe'));
       const legend = el('div', 'legend');
       legend.innerHTML = '<span><i style="background:#E6E6E6"></i>Siege</span><span><i style="background:#8A8A8A"></i>Remis</span>' +
-                         '<span><i style="background:#4B4B4B"></i>Niederlagen</span>';
+                         '<span><i style="background:var(--loss, #4B4B4B)"></i>Niederlagen</span>';
       body.append(legend);
       const rows = [['Leicht', r => r.stufe === 1], ['Mittel', r => r.stufe === 2], ['Schwer', r => r.stufe === 3],
                     ['Mit Weiß', r => r.farbe === 1, true], ['Mit Schwarz', r => r.farbe === -1]];
@@ -1031,7 +1037,7 @@
         const [rw, rd, rl] = count(f), t = rw + rd + rl;
         const row = el('div', 'barrow' + (gap ? ' gap' : ''));
         const bar = el('div', 'bar');
-        if (t > 0) [[rw, '#E6E6E6'], [rd, '#8A8A8A'], [rl, '#4B4B4B']].forEach(([v, c]) => {
+        if (t > 0) [[rw, '#E6E6E6'], [rd, '#8A8A8A'], [rl, 'var(--loss, #4B4B4B)']].forEach(([v, c]) => {
           const i = el('i'); i.style.width = (100 * v / t) + '%'; i.style.background = c; bar.append(i);
         });
         row.append(el('span', null, label), bar, el('small', null, t === 0 ? 'keine Partie' : rw + ' S · ' + rd + ' R · ' + rl + ' N   ' + percent(rw, rd, t)));
